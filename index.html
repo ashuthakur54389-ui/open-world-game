@@ -586,65 +586,7 @@ say("LAMBORGHINI READY!");
   transform:translate(-50%,-50%);
   z-index:2;
 }
-</style>
 
-<div id="realSteering">
-  <div id="steerCenter"></div>
-</div>
-
-<script>
-(function(){
- const wheel=document.getElementById("realSteering");
- const oldLeft=document.getElementById("left");
- const oldRight=document.getElementById("right");
-
- if(!wheel)return;
-
- let active=false;
- let startX=0;
- let startY=0;
- let angle=0;
-
- function showWheel(){
-   if(typeof inCar!=="undefined" && inCar){
-     wheel.style.display="block";
-     if(oldLeft)oldLeft.style.display="none";
-     if(oldRight)oldRight.style.display="none";
-   }else{
-     wheel.style.display="none";
-     if(oldLeft)oldLeft.style.display="";
-     if(oldRight)oldRight.style.display="";
-   }
- }
-
- wheel.addEventListener("pointerdown",function(e){
-   active=true;
-   wheel.setPointerCapture(e.pointerId);
-   startX=e.clientX;
-   startY=e.clientY;
- });
-
- wheel.addEventListener("pointermove",function(e){
-   if(!active)return;
-   const dx=e.clientX-startX;
-   angle=Math.max(-120,Math.min(120,angle+dx*1.5));
-   wheel.style.transform="rotate("+angle+"deg)";
-   startX=e.clientX;
- });
-
- function release(){
-   active=false;
-   angle=0;
-   wheel.style.transform="rotate(0deg)";
- }
-
- wheel.addEventListener("pointerup",release);
- wheel.addEventListener("pointercancel",release);
- wheel.addEventListener("lostpointercapture",release);
-
- setInterval(showWheel,250);
-})();
-</script>
 
 </script>
 </body>
