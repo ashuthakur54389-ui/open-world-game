@@ -299,6 +299,134 @@ camera.aspect=innerWidth/innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(innerWidth,innerHeight);
 });
+
+// ==================================
+// LAMBORGHINI SUPER CAR UPGRADE
+// ==================================
+
+function upgradeLamborghini(){
+
+  // Remove old car from scene
+  scene.remove(car);
+
+  const lambo = new THREE.Group();
+
+  const black = new THREE.MeshStandardMaterial({
+    color:0x151515,
+    metalness:0.8,
+    roughness:0.25
+  });
+
+  const glass = new THREE.MeshStandardMaterial({
+    color:0x152b40,
+    metalness:0.7,
+    roughness:0.15
+  });
+
+  const tire = new THREE.MeshStandardMaterial({
+    color:0x080808,
+    roughness:0.9
+  });
+
+  const rim = new THREE.MeshStandardMaterial({
+    color:0xc7c7c7,
+    metalness:0.9,
+    roughness:0.2
+  });
+
+  const light = new THREE.MeshStandardMaterial({
+    color:0xffffff,
+    emissive:0xffffff,
+    emissiveIntensity:2
+  });
+
+  const redLight = new THREE.MeshStandardMaterial({
+    color:0xff0000,
+    emissive:0xff0000,
+    emissiveIntensity:2
+  });
+
+  function part(w,h,d,material,x,y,z){
+    const mesh=new THREE.Mesh(
+      new THREE.BoxGeometry(w,h,d),
+      material
+    );
+    mesh.position.set(x,y,z);
+    lambo.add(mesh);
+    return mesh;
+  }
+
+  // Main low sports body
+  part(2.35,.48,4.7,black,0,.65,0);
+
+  // Front hood
+  part(2.25,.25,1.5,black,0,.85,-1.65);
+
+  // Rear body
+  part(2.25,.3,1.3,black,0,.85,1.65);
+
+  // Cabin
+  part(1.75,.72,2.0,glass,0,1.28,-.15);
+
+  // Roof
+  part(1.7,.12,1.5,black,0,1.68,-.2);
+
+  // Front bumper
+  part(2.25,.2,.3,black,0,.45,-2.35);
+
+  // Rear bumper
+  part(2.25,.2,.3,black,0,.45,2.35);
+
+  // Spoiler
+  part(2,.12,.25,black,0,1.05,2.15);
+
+  // Headlights
+  part(.55,.12,.12,light,-.78,.85,-2.36);
+  part(.55,.12,.12,light,.78,.85,-2.36);
+
+  // Tail lights
+  part(.55,.12,.12,redLight,-.78,.9,2.36);
+  part(.55,.12,.12,redLight,.78,.9,2.36);
+
+  // Wheels
+  for(const x of [-1.15,1.15]){
+    for(const z of [-1.55,1.55]){
+
+      const wheel=new THREE.Mesh(
+        new THREE.CylinderGeometry(.43,.43,.28,20),
+        tire
+      );
+
+      wheel.rotation.z=Math.PI/2;
+      wheel.position.set(x,.45,z);
+      lambo.add(wheel);
+
+      const center=new THREE.Mesh(
+        new THREE.CylinderGeometry(.23,.23,.30,16),
+        rim
+      );
+
+      center.rotation.z=Math.PI/2;
+      center.position.set(x,.45,z);
+      lambo.add(center);
+    }
+  }
+
+  return lambo;
+}
+
+// Replace car with Lamborghini
+car=upgradeLamborghini();
+scene.add(car);
+
+car.position.set(
+  player.position.x+4,
+  0,
+  player.position.z
+);
+
+say("LAMBORGHINI UNLOCKED!");
+
 </script>
 </body>
 </html>
