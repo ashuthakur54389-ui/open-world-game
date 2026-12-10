@@ -616,6 +616,458 @@ player.visible = true;
 
 say("LAMBORGHINI READY!");
 
+// ================================================
+// OPEN WORLD FINAL FEATURE PACK
+// Paste this entire code before the final </script>
+// ================================================
+
+(function(){
+
+  const packStyle = document.createElement("style");
+  packStyle.textContent = `
+  #owPanel{
+    position:fixed;left:10px;bottom:185px;z-index:50;
+    display:flex;flex-direction:column;gap:5px;
+    max-height:48vh;overflow:auto;
+  }
+  #owPanel button{
+    width:auto;min-width:105px;height:38px;
+    padding:5px 9px;background:#102b40;
+    border:1px solid #75cfff;color:white;
+    border-radius:9px;font-size:12px;
+  }
+  #owMap{
+    position:fixed;right:10px;top:100px;
+    width:125px;height:125px;z-index:45;
+    border:2px solid white;border-radius:12px;
+    background:#101820dd;
+  }
+  #owMission{
+    position:fixed;top:75px;left:50%;
+    transform:translateX(-50%);
+    background:#101820dd;color:white;
+    padding:8px 12px;border-radius:9px;
+    font-size:12px;z-index:45;
+    max-width:75vw;text-align:center;
+  }
+  #owShop{
+    display:none;position:fixed;inset:15%;
+    z-index:100;background:#101d2b;
+    color:white;padding:18px;border-radius:15px;
+    border:2px solid #65caff;overflow:auto;
+  }
+  #owShop button{
+    width:100%;height:40px;margin:5px 0;
+    background:#176c9c;color:white;
+  }
+  `;
+  document.head.appendChild(packStyle);
+
+  const panel=document.createElement("div");
+  panel.id="owPanel";
+  panel.innerHTML=`
+    <button id="owMissionBtn">🎯 MISSION</button>
+    <button id="owFriendBtn">👥 MAKE FRIEND</button>
+    <button id="owHouseBtn">🏠 ENTER HOUSE</button>
+    <button id="owLightBtn">💡 HEADLIGHTS</button>
+    <button id="owShopBtn">🛒 SHOP</button>
+    <button id="owSaveBtn">💾 SAVE GAME</button>
+    <button id="owLoadBtn">📂 LOAD GAME</button>
+  `;
+  document.body.appendChild(panel);
+
+  const missionBox=document.createElement("div");
+  missionBox.id="owMission";
+  missionBox.textContent="Welcome! Start a mission.";
+  document.body.appendChild(missionBox);
+
+  const map=document.createElement("canvas");
+  map.id="owMap";
+  map.width=250;
+  map.height=250;
+  document.body.appendChild(map);
+  const mapCtx=map.getContext("2d");
+
+  const shop=document.createElement("div");
+  shop.id="owShop";
+  shop.innerHTML=`
+    <h2>🏪 CITY SHOP</h2>
+    <p>Buy upgrades with your game money.</p>
+    <button id="owHealthBuy">❤️ Health Pack - $500</button>
+    <button id="owFriendBuy">👥 Friend Gift - $300</button>
+    <button id="owHouseBuy">🏠 House - $2500</button>
+    <button id="owShopClose">CLOSE SHOP</button>
+  `;
+  document.body.appendChild(shop);
+
+  let owMission=null;
+  let owTarget=null;
+  let owFriend=null;
+  let owLights=false;
+  let owInside=false;
+  let owReturnPosition=null;
+  let owDay=0;
+  let owLastTime=performance.now();
+  let owSaveMessage="";
+
+  // HEADLIGHTS
+  const owHeadlights=[];
+  for(const side of [-1,1]){
+    const lightObj=new THREE.SpotLight(
+      0xffffff,0,45,Math.PI/5,0.4,1
+    );
+    lightObj.position.set(side*.75,.9,-2.2);
+    lightObj.target.position.set(side*.75,.5,-18);
+    car.add(lightObj);
+    car.add(lightObj.target);
+    owHeadlights.push(lightObj);
+  }
+
+  function owToggleLights(){
+    owLights=!owLights;
+    owHeadlights.forEach(l=>l.intensity=owLights?5:0);
+    say(owLights?"Headlights ON":"Headlights OFF");
+  }
+
+  // MINI MAP
+  function owDrawMap(){
+    const c=mapCtx;
+    c.clearRect(0,0,250,250);
+    c.fillStyle="#263d32";
+    c.fillRect(0,0,250,250);
+
+    c.strokeStyle="#555b63";
+    c.lineWidth=10;
+    c.beginPath();
+    c.moveTo(125,0);c.lineTo(125,250);
+    c.moveTo(0,125);c.lineTo(250,125);
+    c.moveTo(0,85);c.lineTo(250,85);
+    c.moveTo(85,0);c.lineTo(85,250);
+    c.stroke();
+
+    const target=inCar?car:player;
+    const px=target.position.x;
+    const pz=target.position.z;
+
+    function dot(x,z,color,r){
+      const dx=125+(x-px)*.55;
+      const dy=125+(z-pz)*.55;
+      if(dx<0||dx>250||dy<0||dy>250)return;
+      c.fillStyle=color;
+      c.beginPath();
+      c.arc(dx,dy,r,0,Math.PI*2);
+      c.fill();
+    }
+
+    npcs.forEach(n=>dot(n.g.position.x,n.g.position.z,"#ffce54",3));
+    if(owTarget)dot(owTarget.x,owTarget.z,"#ff3333",6);
+    dot(car.position.x,car.position.z,"#00d9ff",5);
+    dot(player.position.x,player.position.z,"#ffffff",5);
+  }
+
+  // MISSION SYSTEM
+  const owMissionLocations=[
+    {x:60,z:60,name:"Visit the city center",reward:500},
+    {x:-100,z:80,name:"Explore the west district",reward:700},
+    {x:100,z:-100,name:"Reach the north district",reward:900},
+    {x:-120,z:-100,name:"Explore the old town",reward:1000},
+    {x:150,z:150,name:"Visit the south district",reward:1200}
+  ];
+
+  function owStartMission(){
+    const loc=owMissionLocations[
+      Math.floor(Math.random()*owMissionLocations.length)
+    ];
+    owMission={
+      x:loc.x,z:loc.z,name:loc.name,reward:loc.reward
+    };
+    owTarget=new THREE.Vector3(loc.x,0,loc.z);
+    missionBox.textContent="🎯 "+loc.name+" | Reward: $"+loc.reward;
+    say("New mission started!");
+  }
+
+  function owCheckMission(){
+    if(!owMission)return;
+    const target=inCar?car:player;
+    const dx=target.position.x-owMission.x;
+    const dz=target.position.z-owMission.z;
+    if(Math.sqrt(dx*dx+dz*dz)<8){
+      money+=owMission.reward;
+      say("MISSION COMPLETE! +$"+owMission.reward);
+      missionBox.textContent="Mission completed! +$"+owMission.reward;
+      owMission=null;
+      owTarget=null;
+      hud();
+    }
+  }
+
+  // HOUSE INTERIOR
+  const owRoom=new THREE.Group();
+  owRoom.position.set(0,0,230);
+  scene.add(owRoom);
+
+  function owBuildRoom(){
+    const wallMat=new THREE.MeshStandardMaterial({color:0xd4c4a6});
+    const floorMat=new THREE.MeshStandardMaterial({color:0x795c43});
+    const floor=new THREE.Mesh(
+      new THREE.BoxGeometry(18,.3,18),floorMat
+    );
+    floor.position.set(0,.1,0);
+    owRoom.add(floor);
+
+    function wall(w,h,d,x,y,z){
+      const m=new THREE.Mesh(
+        new THREE.BoxGeometry(w,h,d),wallMat
+      );
+      m.position.set(x,y,z);
+      owRoom.add(m);
+    }
+
+    wall(18,5,.3,0,2.5,-9);
+    wall(18,5,.3,0,2.5,9);
+    wall(.3,5,18,-9,2.5,0);
+    wall(.3,5,18,9,2.5,0);
+
+    const bed=new THREE.Mesh(
+      new THREE.BoxGeometry(4,.7,3),
+      new THREE.MeshStandardMaterial({color:0x315b91})
+    );
+    bed.position.set(-4,.6,-3);
+    owRoom.add(bed);
+
+    const table=new THREE.Mesh(
+      new THREE.BoxGeometry(3,1.2,2),
+      new THREE.MeshStandardMaterial({color:0x70452a})
+    );
+    table.position.set(4,.7,3);
+    owRoom.add(table);
+
+    const lamp=new THREE.PointLight(0xffdca0,2,18);
+    lamp.position.set(0,4,0);
+    owRoom.add(lamp);
+  }
+  owBuildRoom();
+
+  function owEnterHouse(){
+    if(owInside){
+      player.position.copy(owReturnPosition);
+      owInside=false;
+      say("You left the house");
+      return;
+    }
+    if(inCar){
+      say("Exit your car before entering the house");
+      return;
+    }
+    if(!ownedHouse){
+      say("Buy a house first!");
+      return;
+    }
+    owReturnPosition=player.position.clone();
+    player.position.set(0,0,230);
+    player.rotation.y=0;
+    owInside=true;
+    say("Welcome to your house!");
+  }
+
+  // FRIEND SYSTEM
+  function owMakeFriend(){
+    if(owFriend){
+      say("You already have a friend following you!");
+      return;
+    }
+    let nearest=null;
+    let dist=25;
+    for(const n of npcs){
+      const d=player.position.distanceTo(n.g.position);
+      if(d<dist){dist=d;nearest=n;}
+    }
+    if(!nearest){
+      say("No NPC nearby. Find someone in the city.");
+      return;
+    }
+    owFriend=nearest;
+    say("New friend joined you!");
+  }
+
+  function owUpdateFriend(dt){
+    if(!owFriend)return;
+    if(owInside)return;
+    const target=inCar?car:player;
+    const desired=target.position.clone();
+    desired.x+=Math.sin(target.rotation.y+2.5)*3;
+    desired.z+=Math.cos(target.rotation.y+2.5)*3;
+    owFriend.g.position.lerp(desired,Math.min(dt*1.8,1));
+    owFriend.g.rotation.y=target.rotation.y;
+  }
+
+  // SHOP
+  function owOpenShop(){shop.style.display="block";}
+  function owCloseShop(){shop.style.display="none";}
+
+  function owBuy(cost,callback){
+    if(money<cost){
+      say("Not enough money!");
+      return;
+    }
+    money-=cost;
+    callback();
+    hud();
+  }
+
+  document.getElementById("owHealthBuy").onclick=()=>{
+    owBuy(500,()=>{
+      health=100;
+      say("Health restored!");
+    });
+  };
+
+  document.getElementById("owFriendBuy").onclick=()=>{
+    owBuy(300,()=>{
+      if(owFriend){
+        say("Your friend is already with you!");
+      }else{
+        let nearest=null,dist=40;
+        for(const n of npcs){
+          const d=player.position.distanceTo(n.g.position);
+          if(d<dist){dist=d;nearest=n;}
+        }
+        if(nearest){
+          owFriend=nearest;
+          say("A new friend joined you!");
+        }else{
+          money+=300;
+          say("No NPC nearby. Money refunded.");
+        }
+      }
+    });
+  };
+
+  document.getElementById("owHouseBuy").onclick=()=>{
+    if(ownedHouse){
+      say("You already own a house!");
+      return;
+    }
+    owBuy(2500,()=>{
+      ownedHouse=true;
+      say("Congratulations! House purchased!");
+    });
+  };
+
+  // SAVE / LOAD
+  function owSave(){
+    const data={
+      money,health,ownedHouse,
+      player:{
+        x:player.position.x,
+        y:player.position.y,
+        z:player.position.z,
+        rotation:player.rotation.y
+      },
+      car:{
+        x:car.position.x,
+        y:car.position.y,
+        z:car.position.z,
+        rotation:car.rotation.y
+      },
+      mission:owMission
+    };
+    try{
+      localStorage.setItem("openWorldFinalSave",JSON.stringify(data));
+      say("Game saved successfully!");
+    }catch(e){
+      say("Save failed on this browser.");
+    }
+  }
+
+  function owLoad(){
+    try{
+      const raw=localStorage.getItem("openWorldFinalSave");
+      if(!raw){
+        say("No saved game found!");
+        return;
+      }
+      const d=JSON.parse(raw);
+      money=d.money;
+      health=d.health;
+      ownedHouse=d.ownedHouse;
+      player.position.set(d.player.x,d.player.y,d.player.z);
+      player.rotation.y=d.player.rotation||0;
+      car.position.set(d.car.x,d.car.y,d.car.z);
+      car.rotation.y=d.car.rotation||0;
+      inCar=false;
+      player.visible=true;
+      owMission=d.mission||null;
+      owTarget=owMission?new THREE.Vector3(owMission.x,0,owMission.z):null;
+      missionBox.textContent=owMission?owMission.name:"Save loaded!";
+      hud();
+      say("Saved game loaded!");
+    }catch(e){
+      say("Could not load saved game.");
+    }
+  }
+
+  // WHEEL ANIMATION
+  function owRotateWheels(dt){
+    if(!inCar)return;
+    car.traverse(obj=>{
+      if(
+        obj.isMesh &&
+        obj.geometry &&
+        obj.geometry.type==="CylinderGeometry"
+      ){
+        obj.rotation.x+=speed*dt*2.5;
+      }
+    });
+  }
+
+  // DAY AND NIGHT
+  function owUpdateDayNight(dt){
+    owDay+=dt*.025;
+    const daylight=(Math.sin(owDay)+1)/2;
+    const skyColor=new THREE.Color().setRGB(
+      .025+daylight*.45,
+      .04+daylight*.65,
+      .10+daylight*.85
+    );
+    scene.background=skyColor;
+    scene.fog.color.copy(skyColor);
+    sun.intensity=.15+daylight*2;
+  }
+
+  // CONNECT BUTTONS
+  document.getElementById("owMissionBtn").onclick=owStartMission;
+  document.getElementById("owFriendBtn").onclick=owMakeFriend;
+  document.getElementById("owHouseBtn").onclick=owEnterHouse;
+  document.getElementById("owLightBtn").onclick=owToggleLights;
+  document.getElementById("owShopBtn").onclick=owOpenShop;
+  document.getElementById("owShopClose").onclick=owCloseShop;
+  document.getElementById("owSaveBtn").onclick=owSave;
+  document.getElementById("owLoadBtn").onclick=owLoad;
+
+  // EXTRA KEYBOARD CONTROLS
+  addEventListener("keydown",e=>{
+    if(e.repeat)return;
+    if(e.key.toLowerCase()==="m")owStartMission();
+    if(e.key.toLowerCase()==="l")owToggleLights();
+  });
+
+  // FEATURE UPDATE LOOP
+  function owFeatureLoop(now){
+    requestAnimationFrame(owFeatureLoop);
+    const dt=Math.min((now-owLastTime)/1000,.05);
+    owLastTime=now;
+    owUpdateDayNight(dt);
+    owUpdateFriend(dt);
+    owCheckMission();
+    owDrawMap();
+    owRotateWheels(dt);
+  }
+  requestAnimationFrame(owFeatureLoop);
+
+  say("FINAL FEATURE PACK LOADED!");
+})();
+
 </script>
 </body>
 </html>
