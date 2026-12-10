@@ -19,6 +19,44 @@ button{width:55px;height:52px;border:0;border-radius:12px;background:#172b42;col
 #message{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#111d;color:white;padding:10px;border-radius:8px}
 #cheats{display:none;position:absolute;top:35%;left:10%;width:80%;background:#172b42;color:white;padding:15px;border-radius:12px}
 #cheats input{padding:10px;width:95%}
+#steeringWheel{
+ position:fixed;
+ left:18px;
+ bottom:24px;
+ width:124px;
+ height:124px;
+ border:11px solid #222;
+ border-radius:50%;
+ background:radial-gradient(circle at center,#555 0 15%,#171717 16% 100%);
+ box-shadow:0 0 0 3px #aaa,0 5px 14px #000;
+ z-index:20;
+ display:none;
+ touch-action:none;
+ user-select:none;
+}
+#steeringWheel .spoke{
+ position:absolute;
+ left:50%;
+ top:50%;
+ width:12px;
+ height:48px;
+ background:linear-gradient(90deg,#bbb,#333,#aaa);
+ transform:translate(-50%,-50%);
+}
+#steeringWheel .spoke.left{
+ transform:translate(-50%,-50%) rotate(90deg);
+}
+#steeringWheel .hub{
+ position:absolute;
+ left:50%;
+ top:50%;
+ width:30px;
+ height:30px;
+ border-radius:50%;
+ background:radial-gradient(circle,#888,#222);
+ border:2px solid #bbb;
+ transform:translate(-50%,-50%);
+}
 </style>
 </head>
 <body>
@@ -45,7 +83,11 @@ Speed: <span id="speed">0</span> km/h
 <button onclick="buyHouse()">BUY HOUSE</button>
 <button onclick="newCar()">GARAGE</button>
 </div>
-
+<div id="steeringWheel" aria-label="Steering wheel">
+  <div class="spoke"></div>
+  <div class="spoke left"></div>
+  <div class="hub"></div>
+</div>
 <div id="controls">
 <div class="pad">
 <button id="up">▲</button>
@@ -173,6 +215,36 @@ for(let i=0;i<25;i++)createNPC((Math.random()-.5)*180,(Math.random()-.5)*180);
 let money=5000,health=100,ownedHouse=false,inCar=false,god=false;
 let speed=0,walk=0;
 const keys={};
+let wheelTurn=0;
+const steeringWheel=document.getElementById('steeringWheel');
+let wheelPointerActive=false;
+let wheelLastX=0;
+
+steeringWheel.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  wheelPointerActive=true;
+  wheelLastX=e.clientX;
+  steeringWheel.setPointerCapture(e.pointerId);
+});
+
+steeringWheel.addEventListener('pointermove',e=>{
+  if(!wheelPointerActive)return;
+  e.preventDefault();
+  const dx=e.clientX-wheelLastX;
+  wheelLastX=e.clientX;
+  wheelTurn=THREE.MathUtils.clamp(wheelTurn+dx*0.018,-1,1);
+  steeringWheel.style.transform='rotate('+(wheelTurn*110)+'deg)';
+});
+
+function releaseSteering(){
+  wheelPointerActive=false;
+  wheelTurn=0;
+  steeringWheel.style.transform='rotate(0deg)';
+}
+
+steeringWheel.addEventListener('pointerup',releaseSteering);
+steeringWheel.addEventListener('pointercancel',releaseSteering);
+steeringWheel.addEventListener('lostpointercapture',releaseSteering);
 function bind(id,key){
 const el=document.getElementById(id);
 el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true});
@@ -259,7 +331,13 @@ n.g.position.z+=Math.cos(n.angle)*dt;
 n.g.rotation.y=n.angle;
 }
 let move=(keys.forward||keys.w?1:0)-(keys.back||keys.s?1:0);
-let turn=(keys.left||keys.a?1:0)-(keys.right||keys.d?1:0);
+let turn=inCar
+  ? (wheelTurn || ((keys.left||keys.a?1:0)-(keys.right||keys.d?1:0)))
+  : ((keys.left||keys.a?1:0)-(keys.right||keys.d?1:0));
+
+steeringWheel.style.display=inCar?'block':'none';
+document.getElementById('left').style.display=inCar?'none':'';
+document.getElementById('right').style.display=inCar?'none':'';
 if(inCar){
 speed+=(keys.brake?-.04:move*.035);
 speed*=.98;
@@ -537,56 +615,6 @@ inCar = false;
 player.visible = true;
 
 say("LAMBORGHINI READY!");
-
-<style>
-#realSteering{
-  position:fixed;
-  left:22px;
-  bottom:35px;
-  width:115px;
-  height:115px;
-  border-radius:50%;
-  border:10px solid #222;
-  background:radial-gradient(circle,#444 0%,#111 65%,#050505 100%);
-  box-shadow:0 0 0 3px #aaa,0 5px 15px #000;
-  z-index:99999;
-  display:none;
-  touch-action:none;
-  user-select:none;
-}
-#realSteering:before{
-  content:"";
-  position:absolute;
-  width:12px;
-  height:75px;
-  background:linear-gradient(90deg,#aaa,#222,#888);
-  left:50%;
-  top:50%;
-  transform:translate(-50%,-50%);
-}
-#realSteering:after{
-  content:"";
-  position:absolute;
-  width:75px;
-  height:12px;
-  background:linear-gradient(#aaa,#222,#888);
-  left:50%;
-  top:50%;
-  transform:translate(-50%,-50%);
-}
-#steerCenter{
-  position:absolute;
-  width:35px;
-  height:35px;
-  border-radius:50%;
-  background:radial-gradient(circle,#777,#111);
-  border:2px solid #aaa;
-  left:50%;
-  top:50%;
-  transform:translate(-50%,-50%);
-  z-index:2;
-}
-
 
 </script>
 </body>
