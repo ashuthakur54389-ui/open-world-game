@@ -538,6 +538,114 @@ player.visible = true;
 
 say("LAMBORGHINI READY!");
 
+<style>
+#realSteering{
+  position:fixed;
+  left:22px;
+  bottom:35px;
+  width:115px;
+  height:115px;
+  border-radius:50%;
+  border:10px solid #222;
+  background:radial-gradient(circle,#444 0%,#111 65%,#050505 100%);
+  box-shadow:0 0 0 3px #aaa,0 5px 15px #000;
+  z-index:99999;
+  display:none;
+  touch-action:none;
+  user-select:none;
+}
+#realSteering:before{
+  content:"";
+  position:absolute;
+  width:12px;
+  height:75px;
+  background:linear-gradient(90deg,#aaa,#222,#888);
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+}
+#realSteering:after{
+  content:"";
+  position:absolute;
+  width:75px;
+  height:12px;
+  background:linear-gradient(#aaa,#222,#888);
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+}
+#steerCenter{
+  position:absolute;
+  width:35px;
+  height:35px;
+  border-radius:50%;
+  background:radial-gradient(circle,#777,#111);
+  border:2px solid #aaa;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  z-index:2;
+}
+</style>
+
+<div id="realSteering">
+  <div id="steerCenter"></div>
+</div>
+
+<script>
+(function(){
+ const wheel=document.getElementById("realSteering");
+ const oldLeft=document.getElementById("left");
+ const oldRight=document.getElementById("right");
+
+ if(!wheel)return;
+
+ let active=false;
+ let startX=0;
+ let startY=0;
+ let angle=0;
+
+ function showWheel(){
+   if(typeof inCar!=="undefined" && inCar){
+     wheel.style.display="block";
+     if(oldLeft)oldLeft.style.display="none";
+     if(oldRight)oldRight.style.display="none";
+   }else{
+     wheel.style.display="none";
+     if(oldLeft)oldLeft.style.display="";
+     if(oldRight)oldRight.style.display="";
+   }
+ }
+
+ wheel.addEventListener("pointerdown",function(e){
+   active=true;
+   wheel.setPointerCapture(e.pointerId);
+   startX=e.clientX;
+   startY=e.clientY;
+ });
+
+ wheel.addEventListener("pointermove",function(e){
+   if(!active)return;
+   const dx=e.clientX-startX;
+   angle=Math.max(-120,Math.min(120,angle+dx*1.5));
+   wheel.style.transform="rotate("+angle+"deg)";
+   startX=e.clientX;
+ });
+
+ function release(){
+   active=false;
+   angle=0;
+   wheel.style.transform="rotate(0deg)";
+ }
+
+ wheel.addEventListener("pointerup",release);
+ wheel.addEventListener("pointercancel",release);
+ wheel.addEventListener("lostpointercapture",release);
+
+ setInterval(showWheel,250);
+})();
+</script>
+
 </script>
 </body>
 </html>
